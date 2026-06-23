@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🏁 Pathfinding Algorithm Race</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0d0d1a;
+    color: #e0e0e0;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px 16px 40px;
+  }
+  .container { max-width: 1100px; width: 100%; }
+
+  /* Header */
+  header {
+    text-align: center;
+    margin-bottom: 20px;
+  }
+  header h1 {
+    font-size: 2rem;
+    font-weight: 700;
+    background: linear-gradient(135deg, #00bcd4, #9c27b0, #ffeb3b, #e91e63);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    letter-spacing: -0.5px;
+  }
+  header p {
+    color: #8888aa;
+    font-size: 0.95rem;
+    margin-top: 4px;
+  }
+
+  /* Controls */
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    justify-content: center;
+    align-items: center;
+    margin-bottom: 18px;
+  }
+  .controls button {
+    background: #1e1e3a;
+    border: 1px solid #333;
+    color: #ddd;
+    padding: 8px 18px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.9rem;
+    transition: all 0.2s;
+  }
+  .controls button:hover {
+    background: #2a2a50;
+    border-color: #555;
+  }
+  .controls button.active {
+    background: #2a5a3a;
+    border-color: #4caf50;
+    color: #a5d6a7;
+  }
+  .controls label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.85rem;
+    color: #aaa;
+  }
+  .controls input[type="range"] {
+    width: 100px;
+    accent-color: #7c4dff;
+  }
+  .controls .speed-label {
+    min-width: 40px;
+    text-align: center;
+    font-weight: 600;
+    color: #ccc;
+  }
+  .controls button.winner-badge {
+    background: #3a2a1a;
+    border-color: #ff9800;
+    color: #ffb74d;
+    font-weight: 700;
+    pointer-events: none;
+  }
+
+  /* 2x2 Grid */
+  .maze-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  .maze-panel {
+    background: #12122a;
+    border-radius: 12px;
+    border: 1px solid #222;
+    overflow: hidden;
+    position: relative;
+  }
+  .maze-panel.winner {
+    border-color: #ff9800;
+    box-shadow: 0 0 20px rgba(255,152,0,0.25);
+  }
+  .maze-panel canvas {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    image-rendering: pixelated;
+  }
+  .panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 12px;
+    background: #181832;
+    border-bottom: 1px solid #222;
+    font-size: 0.85rem;
+  }
+  .panel-header .algo-name {
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .panel-header .algo-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+  .panel-header .algo-stats {
+    display: flex;
+    gap: 12px;
+    font-size: 0.78rem;
+    color: #999;
+  }
+  .panel-header .algo-stats span {
+    white-space: nowrap;
+  }
+  .panel-header .algo-stats .stat-val {
+    color: #ddd;
+    font-weight: 600;
+  }
+
+  /* Bottom Stats Table */
+  .stats-table {
+    background: #12122a;
+    border-radius: 12px;
+    border: 1px solid #222;
+    overflow: hidden;
+  }
+  .stats-table table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+  }
+  .stats-table th {
+    background: #181832;
+    padding: 10px 12px;
+    text-align: left;
+    font-weight: 600;
+    color: #aaa;
+    border-bottom: 1px solid #222;
+  }
+  .stats-table td {
+    padding: 8px 12px;
+    border-bottom: 1px solid #1a1a30;
+  }
+  .stats-table tr:last-child td { border-bottom: none; }
+  .stats-table .dot-cell {
+    width: 20px;
+    padding-right: 4px;
+  }
+  .stats-table .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+  .stats-table .name-cell {
+    font-weight: 600;
+  }
+  .stats-table .bar-container {
+    width: 100%;
+    max-width: 200px;
+    background: #0a0a18;
+    border-radius: 4px;
+    overflow: hidden;
+    height: 12px;
+  }
+  .stats-table .bar {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.3s ease;
+    min-width: 2px;
+  }
+  .stats-table .winner-row {
+    background: rgba(255,152,0,0.08);
+  }
+  .stats-table .winner-row td {
+    position: relative;
+  }
+  .stats-table .crown {
+    color: #ff9800;
+    margin-left: 6px;
+  }
+
+  /* Legend */
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 20px;
+    justify-content: center;
+    margin: 14px 0 6px;
+    font-size: 0.8rem;
+    color: #999;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .legend-swatch {
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    display: inline-block;
+    border: 1px solid #333;
+  }
+
+  /* Mobile */
+  @media (max-width: 640px) {
+    .maze-grid { grid-template-columns: 1fr; }
+    header h1 { font-size: 1.4rem; }
+    .controls { gap: 8px; }
+    .stats-table { font-size: 0.75rem; }
+    .stats-table th, .stats-table td { padding: 6px 8px; }
+  }
+
+  /* Status message */
+  .status {
+    text-align: center;
+    margin: 4px 0 14px;
+    font-size: 0.9rem;
+    color: #666;
+    min-height: 1.4em;
+  }
+  .status.done { color: #4caf50; }
+  .status.no-path { color: #f44336; }
+
+  /* Remove spinner from number display */
+  .maze-panel canvas { outline: none; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>🏁 Pathfinding Algorithm Race</h1>
+    <p>A* vs Dijkstra vs BFS vs Greedy Best-First — same maze, same start &amp; goal</p>
+  </header>
+
+  <div class="controls">
+    <button id="newMazeBtn">🔄 New Maze</button>
+    <button id="pauseBtn">⏸ Pause</button>
+    <button id="resetBtn">↺ Reset</button>
+    <label>
+      Speed
+      <input type="range" id="speedSlider" min="0" max="4" value="2">
+      <span class="speed-label" id="speedLabel">Med</span>
+    </label>
+  </div>
+
+  <div class="status" id="statusMsg">Click "New Maze" or wait — generating...</div>
+
+  <div class="maze-grid" id="mazeGrid"></div>
+
+  <div class="legend">
+    <span class="legend-item"><span class="legend-swatch" style="background:#4CAF50"></span> Start</span>
+    <span class="legend-item"><span class="legend-swatch" style="background:#f44336"></span> Goal</span>
+    <span class="legend-item"><span class="legend-swatch" style="background:#3a3a5c"></span> Wall</span>
+    <span class="legend-item"><span class="legend-swatch" style="background:#00bcd4"></span> A* Frontier</span>
+    <span class="legend-item"><span class="legend-swatch" style="background:#9C27B0"></span> Dijkstra Frontier</span>
+    <span class="legend-item"><span class="legend-swatch" style="background:#FFEB3B"></span> BFS Frontier</span>
+    <span class="legend-item"><span class="legend-swatch" style="background:#E91E63"></span> Greedy Frontier</span>
+    <span class="legend-item"><span class="legend-swatch" style="background:rgba(255,255,255,0.7)"></span> Final Path</span>
+  </div>
+
+  <div class="stats-table" id="statsTable"></div>
+</div>
+
+<script>
+// ============================================================
+// CONFIG
+// ============================================================
+const COLS = 28;
+const ROWS = 28;
+const WALL_DENSITY = 0.32;
+
+const SPEEDS = ['Slow', 'Med', 'Fast', 'Very Fast', 'Instant'];
+const STEPS_PER_FRAME = [1, 5, 30, 100, Infinity];
+
+const ALGOS = [
+  { id: 'astar',   name: 'A*',          color: '#00bcd4',  colorDim: 'rgba(0,188,212,0.2)'  },
+  { id: 'dijkstra',name: 'Dijkstra',    color: '#9C27B0',  colorDim: 'rgba(156,39,176,0.2)' },
+  { id: 'bfs',     name: 'BFS',         color: '#FFEB3B',  colorDim: 'rgba(255,235,59,0.2)' },
+  { id: 'greedy',  name: 'Greedy BFS',  color: '#E91E63',  colorDim: 'rgba(233,30,99,0.2)'  },
+];
+
+// Heuristic: Manhattan distance
+function heuristic(ax, ay, bx, by) {
+  return Math.abs(ax - bx) + Math.abs(ay - by);
+}
+
+// ============================================================
+// MAZE GENERATION
+// ============================================================
+function generateMaze(cols, rows) {
+  // Fill with walls
+  let grid = Array.from({ length: rows }, () =>
+    Array.from({ length: cols }, () => 1)
+  );
+
+  // Randomized DFS to carve passages (guarantees solvability)
+  function carve(cx, cy) {
+    grid[cy][cx] = 0;
+    const dirs = [[0,-2],[0,2],[-2,0],[2,0]];
+    for (let i = dirs.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [dirs[i], dirs[j]] = [dirs[j], dirs[i]];
+    }
+    for (const [dx, dy] of dirs) {
+      const nx = cx + dx, ny = cy + dy;
+      if (nx >= 0 && nx < cols && ny >= 0 && ny < rows && grid[ny][nx] === 1) {
+        grid[cy + dy/2][cx + dx/2] = 0;
+        carve(nx, ny);
+      }
+    }
+  }
+
+  // Start carving from (1,1) - odd coords
+  carve(1, 1);
+
+  // Add random extra openings to make multiple paths (remove ~8% more walls)
+  for (let y = 1; y < rows - 1; y += 2) {
+    for (let x = 1; x < cols - 1; x += 2) {
+      if (Math.random() < 0.12) {
+        const dirs = [[0,-1],[0,1],[-1,0],[1,0]];
+        const d = dirs[Math.floor(Math.random() * 4)];
+        const nx = x + d[0], ny = y + d[1];
+        if (nx > 0 && nx < cols - 1 && ny > 0 && ny < rows - 1) {
+          grid[ny][nx] = 0;
+        }
+      }
+    }
+  }
+
+  // Place start (top-left area) and end (bottom-right area)
+  let start = { x: 1, y: 1 };
+  let end = { x: cols - 2, y: rows - 2 };
+  grid[start.y][start.x] = 0;
+  grid[end.y][end.x] = 0;
+
+  return { grid, start, end };
+}
+
+// ============================================================
+// PRIORITY QUEUE (binary heap)
+// ============================================================
+class MinHeap {
+  constructor() { this.heap = []; }
+  get size() { return this.heap.length; }
+  push(node, priority) {
+    this.heap.push({ node, priority });
+    this._bubbleUp(this.heap.length - 1);
+  }
+  pop() {
+    const top = this.heap[0];
+    const bottom = this.heap.pop();
+    if (this.heap.length > 0) {
+      this.heap[0] = bottom;
+      this._sinkDown(0);
+    }
+    return top;
+  }
+  _bubbleUp(i) {
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (this.heap[i].priority >= this.heap[p].priority) break;
+      [this.heap[i], this.heap[p]] = [this.heap[p], this.heap[i]];
+      i = p;
+    }
+  }
+  _sinkDown(i) {
+    const n = this.heap.length;
+    while (true) {
+      let smallest = i;
+      const l = 2 * i + 1, r = 2 * i + 2;
+      if (l < n && this.heap[l].priority < this.heap[smallest].priority) smallest = l;
+      if (r < n && this.heap[r].priority < this.heap[smallest].priority) smallest = r;
+      if (smallest === i) break;
+      [this.heap[i], this.heap[smallest]] = [this.heap[smallest], this.heap[i]];
+      i = smallest;
+    }
+  }
+}
+
+// ============================================================
+// ALGORITHM SEARCH STATE
+// ============================================================
+function createSearchState(grid, start, end, type) {
+  const dirs = [[0,1],[0,-1],[1,0],[-1,0]];
+  const h = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+  const key = (x, y) => `${x},${y}`;
+
+  const state = {
+    grid, start, end, type,
+    frontier: new MinHeap(),
+    explored: new Set(),
+    cameFrom: new Map(),
+    gScore: new Map(),
+    fScore: new Map(),
+    path: [],
+    done: false,
+    found: false,
+    nodesExplored: 0,
+    totalPathLen: 0,
+    elapsedMs: 0,
+    _startTime: null,
+    _endTime: null,
+    // For visualization
+    currentExplored: null,
+    currentFrontierSet: new Set(),
+    expandedSet: new Set(),
+  };
+
+  const sk = key(start.x, start.y);
+  state.gScore.set(sk, 0);
+
+  const f0 = type === 'dijkstra' ? 0 :
+             type === 'greedy' ? h(start, end) :
+             h(start, end); // A* and BFS handled separately
+
+  if (type === 'bfs') {
+    // BFS uses a simple queue, not priority
+    state.frontier = { queue: [{ x: start.x, y: start.y }], size: 1 };
+    state.gScore.set(sk, 0);
+  } else {
+    state.frontier.push({ x: start.x, y: start.y }, f0);
+  }
+
+  state.currentFrontierSet.add(sk);
+
+  function stepBFS() {
+    if (state.done) return;
+    if (!state._startTime) state._startTime = performance.now();
+
+    const q = state.frontier.queue;
+    if (q.length === 0) {
+      state.done = true;
+      state._endTime = performance.now();
+      state.elapsedMs = state._endTime - state._startTime;
+      return;
+    }
+
+    const cur = q.shift();
+    const ck = key(cur.x, cur.y);
+    if (state.explored.has(ck)) return; // already processed
+    state.explored.add(ck);
+    state.nodesExplored++;
+    state.currentFrontierSet.delete(ck);
+    state.expandedSet.add(ck);
+
+    if (cur.x === end.x && cur.y === end.y) {
+      state.found = true;
+      state.done = true;
+      state._endTime = performance.now();
+      state.elapsedMs = state._endTime - state._startTime;
+      reconstructPath(state);
+      return;
+    }
+
+    for (const [dx, dy] of dirs) {
+      const nx = cur.x + dx, ny = cur.y + dy;
+      if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) continue;
+      if (grid[ny][nx] === 1) continue;
+      const nk = key(nx, ny);
+      if (state.explored.has(nk)) continue;
+      if (!state.cameFrom.has(nk)) {
+        state.cameFrom.set(nk, { x: cur.x, y: cur.y });
+        q.push({ x: nx, y: ny });
+        state.frontier.size = q.length;
+        state.currentFrontierSet.add(nk);
+      }
+    }
+  }
+
+  function stepWeighted() {
+    if (state.done) return;
+    if (!state._startTime) state._startTime = performance.now();
+
+    const heap = state.frontier;
+    if (heap.size === 0) {
+      state.done = true;
+      state._endTime = performance.now();
+      state.elapsedMs = state._endTime - state._startTime;
+      return;
+    }
+
+    const { node: cur, priority: _p } = heap.pop();
+    const ck = key(cur.x, cur.y);
+
+    if (state.explored.has(ck)) return;
+    state.explored.add(ck);
+    state.nodesExplored++;
+    state.currentFrontierSet.delete(ck);
+    state.expandedSet.add(ck);
+
+    if (cur.x === end.x && cur.y === end.y) {
+      state.found = true;
+      state.done = true;
+      state._endTime = performance.now();
+      state.elapsedMs = state._endTime - state._startTime;
+      reconstructPath(state);
+      return;
+    }
+
+    for (const [dx, dy] of dirs) {
+      const nx = cur.x + dx, ny = cur.y + dy;
+      if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) continue;
+      if (grid[ny][nx] === 1) continue;
+      const nk = key(nx, ny);
+      if (state.explored.has(nk)) continue;
+
+      const tentativeG = state.gScore.get(ck) + 1;
+      const prevG = state.gScore.get(nk);
+      if (prevG !== undefined && tentativeG >= prevG) continue;
+
+      state.cameFrom.set(nk, { x: cur.x, y: cur.y });
+      state.gScore.set(nk, tentativeG);
+
+      let f;
+      if (type === 'dijkstra') {
+        f = tentativeG;
+      } else if (type === 'greedy') {
+        f = h({ x: nx, y: ny }, end);
+      } else { // A*
+        f = tentativeG + h({ x: nx, y: ny }, end);
+      }
+      heap.push({ x: nx, y: ny }, f);
+      state.currentFrontierSet.add(nk);
+    }
+  }
+
+  function reconstructPath(s) {
+    s.path = [];
+    let cur = { x: end.x, y: end.y };
+    const sk2 = key(start.x, start.y);
+    while (true) {
+      s.path.push({ x: cur.x, y: cur.y });
+      if (cur.x === start.x && cur.y === start.y) break;
+      const ck2 = key(cur.x, cur.y);
+      const prev = s.cameFrom.get(ck2);
+      if (!prev) break;
+      cur = prev;
+    }
+    s.path.reverse();
+    s.totalPathLen = s.path.length - 1;
+  }
+
+  return {
+    state,
+    step: type === 'bfs' ? stepBFS : stepWeighted,
+  };
+}
+
+// ============================================================
+// RENDERING
+// ============================================================
+function renderMaze(ctx, w, h, grid, start, end, search, algo) {
+  const cellW = w / COLS;
+  const cellH = h / ROWS;
+
+  // Background
+  ctx.fillStyle = '#0d0d1a';
+  ctx.fillRect(0, 0, w, h);
+
+  // Draw cells
+  for (let y = 0; y < ROWS; y++) {
+    for (let x = 0; x < COLS; x++) {
+      const px = x * cellW, py = y * cellH;
+
+      if (grid[y][x] === 1) {
+        // Wall
+        ctx.fillStyle = '#2a2a48';
+        ctx.fillRect(px, py, cellW, cellH);
+        // Subtle border
+        ctx.strokeStyle = '#1a1a30';
+        ctx.lineWidth = 0.5;
+        ctx.strokeRect(px, py, cellW, cellH);
+      } else {
+        // Empty — draw with explored/frontier overlays
+        const isExplored = search && search.expandedSet.has(`${x},${y}`);
+        const isFrontier = search && search.currentFrontierSet.has(`${x},${y}`);
+        const isPath = search && search.path.some(p => p.x === x && p.y === y);
+        const isStart = x === start.x && y === start.y;
+        const isEnd = x === end.x && y === end.y;
+
+        if (isStart) {
+          ctx.fillStyle = '#4CAF50';
+        } else if (isEnd) {
+          ctx.fillStyle = '#f44336';
+        } else if (isPath) {
+          ctx.fillStyle = 'rgba(255,255,255,0.85)';
+        } else if (isFrontier) {
+          ctx.fillStyle = algo.color;
+        } else if (isExplored) {
+          ctx.fillStyle = algo.colorDim;
+        } else {
+          ctx.fillStyle = '#16162e';
+        }
+        ctx.fillRect(px, py, cellW, cellH);
+        ctx.strokeStyle = '#1a1a30';
+        ctx.lineWidth = 0.5;
+        ctx.strokeRect(px, py, cellW, cellH);
+      }
+    }
+  }
+
+  // Start / end markers always on top if covered
+  ctx.fillStyle = '#4CAF50';
+  ctx.fillRect(start.x * cellW, start.y * cellH, cellW, cellH);
+  ctx.fillStyle = '#f44336';
+  ctx.fillRect(end.x * cellW, end.y * cellH, cellW, cellH);
+
+  // Draw small S and G markers
+  ctx.fillStyle = 'white';
+  ctx.font = `bold ${Math.max(8, cellW * 0.5)}px sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('S', start.x * cellW + cellW/2, start.y * cellH + cellH/2);
+  ctx.fillText('G', end.x * cellW + cellW/2, end.y * cellH + cellH/2);
+}
+
+// ============================================================
+// MAIN APP
+// ============================================================
+class PathfindingApp {
+  constructor() {
+    this.gridData = null;
+    this.runners = []; // { algo, state, step }
+    this.paused = false;
+    this.speedIdx = 2;
+    this.animId = null;
+    this.allDone = false;
+    this.anyFound = false;
+    this.frameCount = 0;
+
+    this.canvases = [];
+    this.ctxs = [];
+
+    this._initUI();
+    this._newMaze();
+  }
+
+  _initUI() {
+    const grid = document.getElementById('mazeGrid');
+    grid.innerHTML = '';
+    this.canvases = [];
+    this.ctxs = [];
+
+    for (const algo of ALGOS) {
+      const panel = document.createElement('div');
+      panel.className = 'maze-panel';
+      panel.id = `panel-${algo.id}`;
+
+      const header = document.createElement('div');
+      header.className = 'panel-header';
+      header.innerHTML = `
+        <div class="algo-name">
+          <span class="algo-dot" style="background:${algo.color}"></span>
+          ${algo.name}
+        </div>
+        <div class="algo-stats">
+          <span>🔍 <span class="stat-val" id="stat-nodes-${algo.id}">0</span></span>
+          <span>📏 <span class="stat-val" id="stat-len-${algo.id}">—</span></span>
+          <span>⏱ <span class="stat-val" id="stat-time-${algo.id}">—</span></span>
+        </div>
+      `;
+      panel.appendChild(header);
+
+      const canvas = document.createElement('canvas');
+      canvas.width = 400;
+      canvas.height = 400;
+      panel.appendChild(canvas);
+
+      grid.appendChild(panel);
+      this.canvases.push(canvas);
+      this.ctxs.push(canvas.getContext('2d'));
+    }
+
+    // Controls
+    document.getElementById('newMazeBtn').onclick = () => this._newMaze();
+    document.getElementById('pauseBtn').onclick = () => this._togglePause();
+    document.getElementById('resetBtn').onclick = () => this._resetRun();
+    document.getElementById('speedSlider').onchange = (e) => {
+      this.speedIdx = parseInt(e.target.value);
+      document.getElementById('speedLabel').textContent = SPEEDS[this.speedIdx];
+    };
+    // Make slider update live
+    document.getElementById('speedSlider').oninput = (e) => {
+      document.getElementById('speedLabel').textContent = SPEEDS[parseInt(e.target.value)];
+    };
+  }
+
+  _newMaze() {
+    if (this.animId) cancelAnimationFrame(this.animId);
+
+    this.gridData = generateMaze(COLS, ROWS);
+    const { grid, start, end } = this.gridData;
+
+    this.runners = ALGOS.map(algo => {
+      const { state, step } = createSearchState(grid, start, end, algo.id);
+      return { algo, state, step };
+    });
+
+    this.paused = false;
+    this.allDone = false;
+    this.anyFound = false;
+    document.getElementById('pauseBtn').textContent = '⏸ Pause';
+    document.getElementById('pauseBtn').className = '';
+    this._updateStatus('Running...');
+    document.getElementById('statsTable').innerHTML = '';
+
+    // Clear winner borders
+    for (const algo of ALGOS) {
+      document.getElementById(`panel-${algo.id}`).classList.remove('winner');
+    }
+
+    // Set canvas sizes
+    const containerW = document.getElementById('mazeGrid').clientWidth;
+    const cellSize = Math.floor((containerW / 2 - 5) / COLS) * COLS;
+    for (const c of this.canvases) {
+      c.width = Math.max(200, cellSize || 364);
+      c.height = c.width;
+    }
+
+    // Initial render
+    this._renderAll();
+    this._updateStats();
+
+    // Start loop
+    this.frameCount = 0;
+    this._loop();
+  }
+
+  _togglePause() {
+    this.paused = !this.paused;
+    const btn = document.getElementById('pauseBtn');
+    btn.textContent = this.paused ? '▶ Play' : '⏸ Pause';
+  }
+
+  _resetRun() {
+    if (this.animId) cancelAnimationFrame(this.animId);
+    const { grid, start, end } = this.gridData;
+    this.runners = ALGOS.map(algo => {
+      const { state, step } = createSearchState(grid, start, end, algo.id);
+      return { algo, state, step };
+    });
+    this.paused = false;
+    this.allDone = false;
+    this.anyFound = false;
+    this.frameCount = 0;
+    document.getElementById('pauseBtn').textContent = '⏸ Pause';
+    this._updateStatus('Running...');
+
+    for (const algo of ALGOS) {
+      document.getElementById(`panel-${algo.id}`).classList.remove('winner');
+    }
+    this._renderAll();
+    this._updateStats();
+    this._loop();
+  }
+
+  _loop() {
+    this.animId = requestAnimationFrame(() => {
+      if (!this.paused) {
+        const steps = STEPS_PER_FRAME[this.speedIdx];
+        if (steps === Infinity) {
+          // Run to completion instantly
+          for (const r of this.runners) {
+            while (!r.state.done) r.step();
+          }
+        } else {
+          for (const r of this.runners) {
+            for (let i = 0; i < steps && !r.state.done; i++) {
+              r.step();
+            }
+          }
+        }
+
+        this._renderAll();
+        this._updateStats();
+
+        // Check if all done
+        this.allDone = this.runners.every(r => r.state.done);
+        this.anyFound = this.runners.some(r => r.state.found);
+
+        if (this.allDone) {
+          this._onAllDone();
+          return; // stop loop
+        }
+      }
+      this._loop();
+    });
+  }
+
+  _onAllDone() {
+    this._updateStatus(this.anyFound ? '✅ All algorithms finished!' : '❌ No path found');
+
+    // Find winner(s)
+    const found = this.runners.filter(r => r.state.found);
+    if (found.length > 0) {
+      // Sort by: path length (shorter better), then nodes explored (fewer better)
+      found.sort((a, b) => {
+        if (a.state.totalPathLen !== b.state.totalPathLen) return a.state.totalPathLen - b.state.totalPathLen;
+        return a.state.nodesExplored - b.state.nodesExplored;
+      });
+      const winner = found[0];
+      document.getElementById(`panel-${winner.algo.id}`).classList.add('winner');
+    }
+
+    this._renderStatsTable();
+  }
+
+  _renderAll() {
+    const { grid, start, end } = this.gridData;
+    for (let i = 0; i < this.ctxs.length; i++) {
+      const c = this.canvases[i];
+      renderMaze(this.ctxs[i], c.width, c.height, grid, start, end,
+        this.runners[i].state, this.runners[i].algo);
+    }
+  }
+
+  _updateStats() {
+    for (const r of this.runners) {
+      const nodesEl = document.getElementById(`stat-nodes-${r.algo.id}`);
+      const lenEl = document.getElementById(`stat-len-${r.algo.id}`);
+      const timeEl = document.getElementById(`stat-time-${r.algo.id}`);
+
+      nodesEl.textContent = r.state.nodesExplored;
+
+      if (r.state.found) {
+        lenEl.textContent = r.state.totalPathLen;
+        timeEl.textContent = (r.state.elapsedMs).toFixed(0) + 'ms';
+      } else if (r.state.done) {
+        lenEl.textContent = '✗';
+        timeEl.textContent = (r.state.elapsedMs).toFixed(0) + 'ms';
+      } else {
+        lenEl.textContent = '—';
+        timeEl.textContent = '—';
+      }
+    }
+  }
+
+  _renderStatsTable() {
+    const container = document.getElementById('statsTable');
+    const found = this.runners.filter(r => r.state.found);
+    if (found.length === 0) {
+      container.innerHTML = '<div style="padding:20px;text-align:center;color:#666">No path found — try a new maze</div>';
+      return;
+    }
+
+    // Sort by performance (path length first, then nodes explored)
+    const sorted = [...this.runners].sort((a, b) => {
+      if (a.state.found !== b.state.found) return a.state.found ? -1 : 1;
+      if (a.state.totalPathLen !== b.state.totalPathLen) return a.state.totalPathLen - b.state.totalPathLen;
+      return a.state.nodesExplored - b.state.nodesExplored;
+    });
+
+    const maxNodes = Math.max(...this.runners.map(r => r.state.nodesExplored), 1);
+    const maxTime = Math.max(...this.runners.map(r => r.state.elapsedMs || 1), 1);
+    const bestNodes = sorted[0].state.nodesExplored;
+    const bestTime = sorted[0].state.elapsedMs || 1;
+
+    let html = `<table>
+      <thead><tr>
+        <th colspan="2">Algorithm</th>
+        <th>Nodes Explored</th>
+        <th>Path Length</th>
+        <th>Time</th>
+      </tr></thead><tbody>`;
+
+    for (const r of sorted) {
+      const isWinner = r === sorted[0] && r.state.found;
+      const rowClass = isWinner ? 'winner-row' : '';
+      const crown = isWinner ? '<span class="crown">👑</span>' : '';
+      const pctNodes = r.state.found ? (r.state.nodesExplored / maxNodes * 100) : 0;
+      const pctTime = r.state.found ? (r.state.elapsedMs / maxTime * 100) : 0;
+
+      html += `<tr class="${rowClass}">
+        <td class="dot-cell"><span class="dot" style="background:${r.algo.color}"></span></td>
+        <td class="name-cell">${r.algo.name} ${crown}</td>
+        <td>
+          ${r.state.nodesExplored}
+          ${r.state.found ? `<div class="bar-container"><div class="bar" style="width:${(r.state.nodesExplored/maxNodes*100).toFixed(1)}%;background:${r.algo.color}"></div></div>` : ''}
+        </td>
+        <td>${r.state.found ? r.state.totalPathLen : '✗'}</td>
+        <td>${r.state.found ? (r.state.elapsedMs).toFixed(1) + 'ms' : '—'}
+          ${r.state.found ? `<div class="bar-container"><div class="bar" style="width:${(r.state.elapsedMs/maxTime*100).toFixed(1)}%;background:${r.algo.color}"></div></div>` : ''}
+        </td>
+      </tr>`;
+    }
+
+    html += '</tbody></table>';
+    container.innerHTML = html;
+  }
+
+  _updateStatus(msg) {
+    const el = document.getElementById('statusMsg');
+    el.textContent = msg;
+    el.className = 'status';
+  }
+}
+
+// ============================================================
+// START
+// ============================================================
+const app = new PathfindingApp();
+</script>
+</body>
+</html>
